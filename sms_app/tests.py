@@ -100,3 +100,50 @@ class SmsSubmissionTests(SimpleTestCase):
         response = self.client.post(self.url, {"phone_number": "", "message": " "})
         self.assertContains(response, "This field is required.", count=2)
         submit.assert_not_called()
+
+    @patch.dict(environ, {
+        "SMS_PROVIDER": "simgate",
+        "SIMGATE_API_KEY": "mock-key",
+        "SIMGATE_DEVICE_ID": "mock-device",
+    })
+    @patch("sms_app.services.HTTPSConnection")
+    def test_simgate_accepts_online_and_queued_requests(self, connect):
+        connection = connect.return_value
+        upstream = connection.getresponse.return_value.__enter__.return_value
+        for status, queued in ((200, False), (202, True)):
+            with self.subTest(status=status):
+                upstream.status = status
+                upstream.read.return_value = json.dumps({
+                    "success": True, "messageId": "mock-message", "queued": queued,
+                }).encode()
+                response = self.client.post(self.url, self.data, follow=True)
+                self.assertContains(response, "Delivery is pending confirmation.")
+
+        connect.assert_called_with("api.simgate.app", timeout=10)
+        request = connection.request.call_args
+        self.assertEqual(request.args, ("POST", "/v1/sms/send"))
+        self.assertEqual(request.kwargs["headers"]["x-api-key"], "mock-key")
+        self.assertEqual(json.loads(request.kwargs["body"]), {
+            "deviceId": "mock-device",
+            "phoneNumber": self.data["phone_number"],
+            "message": self.data["message"],
+        })
+
+    @patch.dict(environ, {
+        "SMS_PROVIDER": "simgate",
+        "SIMGATE_API_KEY": "mock-key",
+        "SIMGATE_DEVICE_ID": "mock-device",
+    })
+    @patch("sms_app.services.HTTPSConnection")
+    def test_simgate_explains_invalid_key_and_unknown_device(self, connect):
+        connection = connect.return_value
+        upstream = connection.getresponse.return_value.__enter__.return_value
+        for status, feedback in (
+            (401, "SimGate rejected the API key."),
+            (404, "SimGate could not find the device."),
+        ):
+            with self.subTest(status=status):
+                upstream.status = status
+                response = self.client.post(self.url, self.data)
+                self.assertContains(response, feedback)
+                self.assertNotContains(response, "mock-key")

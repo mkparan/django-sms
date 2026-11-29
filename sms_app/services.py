@@ -13,7 +13,49 @@ def submit_sms(phone_number, message):
         return submit_with_philsms(phone_number, message)
     if provider == "twilio":
         return submit_with_twilio(phone_number, message)
-    return "SMS sending is unavailable. Set SMS_PROVIDER to philsms or twilio."
+    if provider == "simgate":
+        return submit_with_simgate(phone_number, message)
+    return "SMS sending is unavailable. Set SMS_PROVIDER to simgate, philsms, or twilio."
+
+
+def submit_with_simgate(phone_number, message):
+    api_key = os.environ.get("SIMGATE_API_KEY", "").strip()
+    device_id = os.environ.get("SIMGATE_DEVICE_ID", "").strip()
+    if not api_key or not device_id:
+        return "Add SIMGATE_API_KEY and SIMGATE_DEVICE_ID to .env, then restart Django."
+
+    uncertain = "Could not confirm submission. Check SimGate before retrying."
+    payload = json.dumps({
+        "deviceId": device_id,
+        "phoneNumber": phone_number,
+        "message": message,
+    })
+    connection = HTTPSConnection("api.simgate.app", timeout=10)
+    try:
+        connection.request(
+            "POST",
+            "/v1/sms/send",
+            body=payload,
+            headers={"x-api-key": api_key, "Content-Type": "application/json"},
+        )
+        with connection.getresponse() as response:
+            if response.status == 401:
+                return "SimGate rejected the API key. Check SIMGATE_API_KEY in .env and restart Django."
+            if response.status == 404:
+                return "SimGate could not find the device. Check SIMGATE_DEVICE_ID against your paired phone."
+            if 400 <= response.status < 500:
+                return "SimGate rejected the request. Check your API key, device ID, and plan quota."
+            if response.status not in (200, 202):
+                return uncertain
+            result = json.loads(response.read())
+    except (OSError, HTTPException, ValueError):
+        return uncertain
+    finally:
+        connection.close()
+
+    if isinstance(result, dict) and result.get("success") is True and result.get("messageId"):
+        return None
+    return uncertain
 
 
 def submit_with_philsms(phone_number, message):
