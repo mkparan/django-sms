@@ -44,9 +44,14 @@ class SmsSubmissionTests(SimpleTestCase):
 
     @patch("sms_app.views.submit_sms")
     def test_invalid_phone_number_does_not_send(self, submit):
-        self.data["phone_number"] = "09171234567"
-        response = self.client.post(self.url, self.data)
-        self.assertContains(response, "Enter a + followed by the country code")
+        for number, feedback in (
+            ("0917123456", "Enter a + followed by the country code"),
+            ("+63917123456", "Enter a Philippine mobile number"),
+            ("+63abc", "Enter a + followed by the country code"),
+        ):
+            with self.subTest(number=number):
+                response = self.client.post(self.url, {**self.data, "phone_number": number})
+                self.assertContains(response, feedback)
         submit.assert_not_called()
 
     @patch.dict(environ, {
@@ -116,7 +121,8 @@ class SmsSubmissionTests(SimpleTestCase):
                 upstream.read.return_value = json.dumps({
                     "success": True, "messageId": "mock-message", "queued": queued,
                 }).encode()
-                response = self.client.post(self.url, self.data, follow=True)
+                data = {**self.data, "phone_number": "09171234567"}
+                response = self.client.post(self.url, data, follow=True)
                 self.assertContains(response, "Delivery is pending confirmation.")
 
         connect.assert_called_with("api.simgate.app", timeout=10)
@@ -135,15 +141,26 @@ class SmsSubmissionTests(SimpleTestCase):
         "SIMGATE_DEVICE_ID": "mock-device",
     })
     @patch("sms_app.services.HTTPSConnection")
-    def test_simgate_explains_invalid_key_and_unknown_device(self, connect):
+    def test_simgate_explains_provider_errors(self, connect):
         connection = connect.return_value
         upstream = connection.getresponse.return_value.__enter__.return_value
         for status, feedback in (
             (401, "SimGate rejected the API key."),
+            (403, "Check your account permissions and remaining SMS quota."),
             (404, "SimGate could not find the device."),
+            (429, "Wait a moment before trying again."),
         ):
             with self.subTest(status=status):
                 upstream.status = status
                 response = self.client.post(self.url, self.data)
                 self.assertContains(response, feedback)
                 self.assertNotContains(response, "mock-key")
+
+        upstream.status = 200
+        upstream.read.return_value = b"invalid JSON"
+        response = self.client.post(self.url, self.data)
+        self.assertContains(response, "Could not confirm submission.")
+
+        connection.getresponse.side_effect = TimeoutError
+        response = self.client.post(self.url, self.data)
+        self.assertContains(response, "Check SimGate before retrying.")

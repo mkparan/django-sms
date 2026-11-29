@@ -62,7 +62,7 @@ SIMGATE_API_KEY=your_api_key
 SIMGATE_DEVICE_ID=your_paired_device_id
 ```
 
-Restart Django from a fresh terminal. Use the form to send one short message to an authorized test number. Check the receiving phone to confirm delivery. SimGate can accept a request while the sending phone is offline and send it when the phone reconnects. The phone sends from its own number and uses its carrier's SMS allowance or rates.
+Restart Django from a fresh terminal. Use the form to send one short message to an authorized test number. For Philippine mobiles, the form accepts both `09171234567` and `+639171234567` and sends the number in international format. Check the receiving phone to confirm delivery. SimGate can accept a request while the sending phone is offline and send it when the phone reconnects. The phone sends from its own number and uses its carrier's SMS allowance or rates.
 
 ## Configure PhilSMS for a Philippine test number
 

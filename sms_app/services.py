@@ -43,6 +43,10 @@ def submit_with_simgate(phone_number, message):
                 return "SimGate rejected the API key. Check SIMGATE_API_KEY in .env and restart Django."
             if response.status == 404:
                 return "SimGate could not find the device. Check SIMGATE_DEVICE_ID against your paired phone."
+            if response.status == 403:
+                return "SimGate denied the request. Check your account permissions and remaining SMS quota."
+            if response.status == 429:
+                return "SimGate is receiving too many requests. Wait a moment before trying again."
             if 400 <= response.status < 500:
                 return "SimGate rejected the request. Check your API key, device ID, and plan quota."
             if response.status not in (200, 202):
