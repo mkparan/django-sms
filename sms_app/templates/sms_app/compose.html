@@ -10,10 +10,10 @@
 <body>
     <main>
         <h1>Compose SMS</h1>
-        <p>SMS delivery will be available once a provider is connected.</p>
-        {% if submitted %}
-            <p class="status" role="status">Form received. No SMS was sent.</p>
-        {% endif %}
+        <p>Send a message to an authorized recipient.</p>
+        {% for notice in messages %}
+            <p class="status" role="status">{{ notice }}</p>
+        {% endfor %}
         <form method="post" action="{% url 'sms_app:compose' %}">
             {% csrf_token %}
             {{ form.as_div }}

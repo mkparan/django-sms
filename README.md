@@ -7,7 +7,7 @@ IT 120 – Integrative Programming and Technologies group assignment. The applic
 - Python 3.13 and Django 5.2 LTS
 - SQLite for local development
 - HTML/CSS for the SMS form
-- SMS provider integration planned for a later phase
+- PhilSMS or Twilio for SMS submission
 
 ## Local setup on Windows
 
@@ -48,8 +48,50 @@ python manage.py migrate
 python manage.py runserver
 ```
 
-Open http://127.0.0.1:8000/ to see the SMS form. Enter a sample phone number and message, then select **Send SMS** to check how the form handles a submission. Press Ctrl+C to stop the server.
+Open http://127.0.0.1:8000/ to see the SMS form. Press Ctrl+C to stop the server.
+
+## Configure PhilSMS for a Philippine test number
+
+1. Create an account with [PhilSMS](https://philsms.com/). Its FAQ advertises five trial credits. Check your dashboard for available credits and an active Sender ID before sending.
+2. Create or copy your API token from the dashboard and note the active Sender ID. See the [PhilSMS API documentation](https://app.philsms.com/developers/documentation).
+3. In Git Bash, set the values in the same session as `DJANGO_SECRET_KEY`. Paste the token at the hidden prompt and press Enter.
+
+```bash
+export SMS_PROVIDER=philsms
+export PHILSMS_SENDER_ID='your-active-sender-id'
+read -rsp 'PhilSMS API token: ' PHILSMS_API_TOKEN
+printf '\n'
+export PHILSMS_API_TOKEN
+python manage.py runserver
+```
+
+Use an authorized Philippine mobile number in the form `+639171234567` and send one short message. The app confirms submission, and the dashboard and recipient's phone can be used to verify delivery. The placeholder values in `.env.example` are a reference for the required variables.
+
+## Configure Twilio for local development
+
+1. In the [Twilio Console](https://console.twilio.com/), copy your Account SID. Follow [Twilio's API key guide](https://www.twilio.com/docs/iam/api-keys/keys-in-console) to create a US-region Standard API key. Save the key SID and secret privately.
+2. Set up a sender approved for your destination. For Philippine mobile numbers, Twilio requires a [registered alphanumeric Sender ID](https://www.twilio.com/en-us/guidelines/ph/sms). Alphanumeric senders require a paid account. Check eligibility and sender approval before paying for the group demo.
+3. In Git Bash, set the following variables in the same session as `DJANGO_SECRET_KEY`. The secret prompt hides input and keeps the value out of shell history.
+
+```bash
+export SMS_PROVIDER=twilio
+export TWILIO_ACCOUNT_SID='your-account-sid'
+export TWILIO_API_KEY_SID='your-api-key-sid'
+export TWILIO_FROM='your-approved-sender'
+read -rsp 'Twilio API key secret: ' TWILIO_API_KEY_SECRET
+printf '\n'
+export TWILIO_API_KEY_SECRET
+python manage.py runserver
+```
+
+Keep the server on localhost for the group demo. Enter an authorized recipient's number in international format and send one message. The form confirms submission to Twilio. Use Twilio's Messaging Logs and the recipient's phone to verify delivery.
+
+## Testing
+
+With the virtual environment active and `DJANGO_SECRET_KEY` set, run `python manage.py check` and `python manage.py test`. The tests use simulated HTTP responses to cover submission to each provider, provider errors, and invalid or missing input without spending credits.
+
+Live delivery still needs to be verified using an authorized phone.
 
 ## Development status
 
-Phase 1 set up Django and SQLite. Phase 2 adds the SMS composition form with required fields and CSRF protection. Submitting the form exercises the local Django view. SMS delivery and phone-number format validation are planned for later phases.
+The Django form supports submission to PhilSMS or Twilio using Python's standard library. Live sending requires the credentials and an active sender for the chosen provider.
