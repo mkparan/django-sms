@@ -1,37 +1,16 @@
 # Django SMS Application
 
-IT 120 – Integrative Programming and Technologies group assignment. The application will let a user compose an SMS, send it through an SMS provider, and see the result.
+IT 120 – Integrative Programming and Technologies
 
-## Technologies
+**Mark Kenth Paran** · Solo submission
 
-- Python 3.13 and Django 5.2 LTS
-- SQLite for local development
-- HTML/CSS for the SMS form
-- SimGate, PhilSMS, or Twilio for SMS submission
+I set up the Django project, built the SMS form, configured the SimGate connection, and tested the app with a paired Android phone. The form takes a recipient number and a message, validates both fields, and shows the result of submitting the SMS request.
 
-## Local setup on Windows
+The project uses Python 3.13, Django 5.2, SQLite, and HTML/CSS. SimGate is the provider I used for the live test.
 
-### PowerShell
+## Set up on Windows
 
-Open PowerShell in the project folder. For a fresh checkout, create the virtual environment and install the dependencies.
-
-```powershell
-py -3.13 -m venv venv
-.\venv\Scripts\python.exe -m pip install -r requirements.txt
-```
-
-In each new PowerShell session, set a local Django secret key, check the project, and start Django. The key is generated for that session. The migration command creates the local SQLite database and applies any pending migrations.
-
-```powershell
-$env:DJANGO_SECRET_KEY = .\venv\Scripts\python.exe -c "import secrets; print(secrets.token_urlsafe(50))"
-.\venv\Scripts\python.exe manage.py check
-.\venv\Scripts\python.exe manage.py migrate
-.\venv\Scripts\python.exe manage.py runserver
-```
-
-### Git Bash
-
-Open Git Bash in the project folder. For a fresh checkout, create the virtual environment. If `venv/` already exists, skip the first command.
+Open Git Bash in the project folder. If the virtual environment already exists, skip the first command.
 
 ```bash
 py -3.13 -m venv venv
@@ -39,67 +18,58 @@ source venv/Scripts/activate
 python -m pip install -r requirements.txt
 ```
 
-With the virtual environment active, run these commands in each new Git Bash session.
+Copy `.env.example` to `.env` in the folder containing `manage.py`. Generate a Django secret key with the command below and copy the result into the `DJANGO_SECRET_KEY` field in `.env`.
 
 ```bash
-export DJANGO_SECRET_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(50))')"
-python manage.py check
-python manage.py migrate
-python manage.py runserver
+python -c "import secrets; print(secrets.token_urlsafe(50))"
 ```
 
-Open http://127.0.0.1:8000/ to see the SMS form. Press Ctrl+C to stop the server.
+## Configure SimGate
 
-## Configure SimGate with an Android phone
-
-1. Install [SimGate Gateway from Google Play](https://play.google.com/store/apps/details?id=app.simgate.gateway) on an Android phone with an active SIM that can send SMS.
-2. Follow the [SimGate setup guide](https://www.simgate.app/getting-started) to pair the phone, verify it is online, and generate an API key. Copy the Device ID shown for that phone.
-3. Open the private `.env` file next to `manage.py`. Keep your existing Django secret key and set these values.
+1. Install [SimGate Gateway](https://play.google.com/store/apps/details?id=app.simgate.gateway) on an Android phone with an active SIM that can send SMS.
+2. [Pair the phone with SimGate](https://www.simgate.app/getting-started). After the dashboard shows the device is online, copy its Device ID and generate an API key.
+3. Set these values in your local `.env` file.
 
 ```dotenv
 SMS_PROVIDER=simgate
 SIMGATE_API_KEY=your_api_key
-SIMGATE_DEVICE_ID=your_paired_device_id
+SIMGATE_DEVICE_ID=your_device_id
 ```
 
-Restart Django from a fresh terminal. Use the form to send one short message to an authorized test number. For Philippine mobiles, the form accepts both `09171234567` and `+639171234567` and sends the number in international format. Check the receiving phone to confirm delivery. SimGate can accept a request while the sending phone is offline and send it when the phone reconnects. The phone sends from its own number and uses its carrier's SMS allowance or rates.
+Git ignores `.env`. Keep the example file and screenshots free of real credentials. If you've set provider variables in your shell before, open a fresh terminal so Django uses the values in `.env`.
 
-## Configure PhilSMS for a Philippine test number
+## Run the app
 
-1. Create an account with [PhilSMS](https://philsms.com/). Its FAQ advertises five trial credits. Check your dashboard for available credits and an active Sender ID before sending.
-2. Create or copy your API token from the dashboard and note the active Sender ID. See the [PhilSMS API documentation](https://app.philsms.com/developers/documentation).
-3. Open the private `.env` file next to `manage.py` in your editor. If it doesn't exist, copy `.env.example` to `.env` and set `DJANGO_SECRET_KEY` to a local key generated with `python -c "import secrets; print(secrets.token_urlsafe(50))"`.
-4. In `.env`, set `SMS_PROVIDER=philsms`, paste your token after `PHILSMS_API_TOKEN=`, and enter the exact active Sender ID after `PHILSMS_SENDER_ID=`. Save the file and restart Django.
-
-Git ignores `.env`. Keep `.env.example` free of real credentials. Existing shell environment variables take precedence over `.env`, so use a fresh terminal if you previously exported provider settings.
-
-Use an authorized Philippine mobile number in the form `+639171234567` and send one short message. The app confirms submission, and the dashboard and recipient's phone can be used to verify delivery.
-
-## Configure Twilio for local development
-
-1. In the [Twilio Console](https://console.twilio.com/), copy your Account SID. Follow [Twilio's API key guide](https://www.twilio.com/docs/iam/api-keys/keys-in-console) to create a US-region Standard API key. Save the key SID and secret privately.
-2. Set up a sender approved for your destination. For Philippine mobile numbers, Twilio requires a [registered alphanumeric Sender ID](https://www.twilio.com/en-us/guidelines/ph/sms). Alphanumeric senders require a paid account. Check eligibility and sender approval before paying for the group demo.
-3. In Git Bash, set the following variables in the same session as `DJANGO_SECRET_KEY`. The secret prompt hides input and keeps the value out of shell history.
+With the virtual environment active, run:
 
 ```bash
-export SMS_PROVIDER=twilio
-export TWILIO_ACCOUNT_SID='your-account-sid'
-export TWILIO_API_KEY_SID='your-api-key-sid'
-export TWILIO_FROM='your-approved-sender'
-read -rsp 'Twilio API key secret: ' TWILIO_API_KEY_SECRET
-printf '\n'
-export TWILIO_API_KEY_SECRET
+python manage.py migrate
 python manage.py runserver
 ```
 
-Keep the server on localhost for the group demo. Enter an authorized recipient's number in international format and send one message. The form confirms submission to Twilio. Use Twilio's Messaging Logs and the recipient's phone to verify delivery.
+Open [the SMS form](http://127.0.0.1:8000/). Enter an authorized recipient's number and a short message, then click **Send SMS**. For Philippine mobile numbers, the form accepts `09171234567` or `+639171234567` and sends the number to the provider in international format.
+
+Django reports when the provider accepts the request. Check the recipient's phone to confirm delivery. SimGate can queue a request while the sending phone is offline. The sending SIM uses its regular SMS allowance or rates.
+
+### Other providers
+
+The app also supports PhilSMS and Twilio. To use one of them, set `SMS_PROVIDER` in `.env` and fill in the corresponding variables from `.env.example`. Each requires an account and a sender approved for the destination. The live test for this project used SimGate.
 
 ## Testing
 
-With the virtual environment active and `DJANGO_SECRET_KEY` set, run `python manage.py check` and `python manage.py test`. The tests use simulated HTTP responses to cover submission to each provider, provider errors, and invalid or missing input without spending credits.
+```bash
+python manage.py check
+python manage.py test --verbosity 2
+```
 
-Live SimGate sending was verified by the project owner using a paired Android phone. The app reports submission to the provider. Confirm delivery on the receiving phone.
+All nine automated tests passed. They simulate provider responses without sending an SMS. I also tested the form in the browser and confirmed that a real text arrived through SimGate.
 
-## Development status
-
-The Django form supports submission to SimGate, PhilSMS, or Twilio using Python's standard library. Live sending requires the credentials and a working sender for the chosen provider.
+| Case | Method | Result |
+| --- | --- | --- |
+| Valid number and message | Live SimGate test | The request was accepted and the text arrived on the receiving phone. |
+| Empty number | Browser and automated test | The form marked the number as required. |
+| Empty message | Browser and automated test | The form marked the message as required. |
+| Invalid number | Browser and automated test | The form displayed an error before contacting the provider in the automated test. |
+| Missing or incorrect credentials | Simulated missing settings and HTTP 401 | The form showed a configuration or authentication error without exposing the key. |
+| Provider or network error | Simulated provider errors and a timeout | The form explained the problem and advised checking SimGate when submission could not be confirmed. |
+| Successful provider response | Simulated HTTP 200 and 202 | The form confirmed submission and showed that delivery was pending confirmation. |

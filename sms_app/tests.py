@@ -42,6 +42,17 @@ class SmsSubmissionTests(SimpleTestCase):
         self.assertContains(response, "SMS sending is unavailable")
         connect.assert_not_called()
 
+    @patch.dict(environ, {"SMS_PROVIDER": "simgate"})
+    @patch("sms_app.services.HTTPSConnection")
+    def test_missing_simgate_configuration_does_not_send(self, connect):
+        for key, device in (("", "mock-device"), ("mock-key", "")):
+            with self.subTest(missing="API key" if not key else "Device ID"):
+                with patch.dict(environ, {"SIMGATE_API_KEY": key, "SIMGATE_DEVICE_ID": device}):
+                    response = self.client.post(self.url, self.data)
+                self.assertContains(response, "Add SIMGATE_API_KEY and SIMGATE_DEVICE_ID")
+                self.assertNotContains(response, "mock-key")
+        connect.assert_not_called()
+
     @patch("sms_app.views.submit_sms")
     def test_invalid_phone_number_does_not_send(self, submit):
         for number, feedback in (
@@ -102,8 +113,10 @@ class SmsSubmissionTests(SimpleTestCase):
 
     @patch("sms_app.views.submit_sms")
     def test_empty_fields_do_not_send(self, submit):
-        response = self.client.post(self.url, {"phone_number": "", "message": " "})
-        self.assertContains(response, "This field is required.", count=2)
+        for field, value in (("phone_number", ""), ("message", " ")):
+            with self.subTest(field=field):
+                response = self.client.post(self.url, {**self.data, field: value})
+                self.assertFormError(response.context["form"], field, "This field is required.")
         submit.assert_not_called()
 
     @patch.dict(environ, {
@@ -123,7 +136,10 @@ class SmsSubmissionTests(SimpleTestCase):
                 }).encode()
                 data = {**self.data, "phone_number": "09171234567"}
                 response = self.client.post(self.url, data, follow=True)
-                self.assertContains(response, "Delivery is pending confirmation.")
+                self.assertContains(
+                    response,
+                    "Submitted to the SMS provider. Delivery is pending confirmation.",
+                )
 
         connect.assert_called_with("api.simgate.app", timeout=10)
         request = connection.request.call_args
